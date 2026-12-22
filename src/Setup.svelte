@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { ask } from '@tauri-apps/plugin-dialog';
   import Page from './Page.svelte';
   import type { Doc } from './lib/pdf';
   import { remembered, type Box, type Field, type Form, type Kind, type Section } from './lib/types';
@@ -43,11 +44,15 @@
   const setKeep = (f: Field, keep: boolean) => {
     for (const o of form.fields) if (o.key === f.key) o.keep = keep;
   };
-  const remove = (f: Field) => {
+  const remove = async (f: Field) => {
+    const shared = f.key === 'date' || form.fields.some((o) => o.id !== f.id && o.key === f.key);
+    const count = shared ? 0 : form.orders.filter((o) => o.values[f.key]).length;
+    const where = count === 1 ? 'niedokończonym zleceniu' : 'niedokończonych zleceniach';
+    if (count && !(await ask(`Pole „${f.name || 'Pole bez nazwy'}” jest wypełnione w ${count} ${where}. Usunąć je razem z tymi danymi?`, { title: 'Usuń pole', kind: 'warning', okLabel: 'Usuń', cancelLabel: 'Anuluj' }))) return;
     const heir = form.fields.find((o) => o.id !== f.id && o.key === f.id);
     if (heir) {
       for (const o of form.fields) if (o.key === f.id) o.key = heir.id;
-      form.values[heir.id] = form.values[f.id] ?? '';
+      for (const values of [form.values, form.last, ...form.orders.map((o) => o.values)]) values[heir.id] = values[f.id] ?? '';
     }
     form.fields = form.fields.filter((o) => o.id !== f.id);
     selectedId = '';

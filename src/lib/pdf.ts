@@ -3,7 +3,7 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { detect } from './detect';
 import { readPage } from './read';
 import { readScan } from './scan';
-import type { Form, PageContent } from './types';
+import { withOrders, type Form, type PageContent } from './types';
 
 pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 const SCAN_SCALE = 3;
@@ -35,7 +35,7 @@ async function readContent(doc: Doc, number: number): Promise<PageContent> {
 export async function createForm(doc: Doc, name: string): Promise<Form> {
   const contents: PageContent[] = [];
   for (let n = 1; n <= doc.numPages; n++) contents.push(await readContent(doc, n));
-  return { id: crypto.randomUUID(), name, pages: contents.map(({ w, h }) => ({ w, h })), fields: detect(contents), values: { date: today(), signature: false } };
+  return withOrders({ id: crypto.randomUUID(), name, pages: contents.map(({ w, h }) => ({ w, h })), fields: detect(contents), values: { date: today(), signature: false } });
 }
 
 export const today = () => new Date().toLocaleDateString('pl-PL', { day: '2-digit', month: '2-digit', year: 'numeric' });

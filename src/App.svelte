@@ -10,7 +10,7 @@
   import { createForm, openPdf, today, type Doc } from './lib/pdf';
   import { cleanSignature, loadSignature, type Signature } from './lib/signature';
   import * as store from './lib/store';
-  import { remembered, type Field, type Form } from './lib/types';
+  import { freshValues, keepOrder, orderName, type Field, type Form, type Order, type Values } from './lib/types';
   import { writePdf } from './lib/write';
 
   const setLook = (look: string) => {
@@ -37,6 +37,8 @@
   let missing = $state.raw<Field[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let written = '';
+  let orderId = '';
+  let before: Values = {};
 
   const attempt = async (text: string, action: () => Promise<void>) => {
     problem = '';
@@ -53,6 +55,8 @@
   const flush = async () => {
     clearTimeout(timer);
     if (!form) return;
+    keepOrder(form, orderId, before);
+    before = { ...form.values };
     const text = JSON.stringify(form);
     if (text === written) return;
     written = text;
@@ -78,20 +82,24 @@
     return () => closing.then((stop) => stop());
   });
 
-  const show = async (next: Form, bytes: Uint8Array, opened: Doc, to: 'setup' | 'fill') => {
+  const show = async (next: Form, bytes: Uint8Array, opened: Doc, to: 'setup' | 'fill', id: string = crypto.randomUUID()) => {
     template = bytes;
     doc = opened;
     written = JSON.stringify(next);
+    orderId = id;
+    before = { ...next.values };
     form = next;
     saved = '';
     missing = [];
     view = to;
   };
 
-  const openForm = (chosen: Form, to: 'setup' | 'fill') =>
+  const openForm = (chosen: Form, to: 'setup' | 'fill', order?: Order) =>
     attempt('Nie udało się otworzyć formularza.', async () => {
       const bytes = await store.readTemplate(chosen.id);
-      await show($state.snapshot(chosen) as Form, bytes, await openPdf(bytes), to);
+      const next = $state.snapshot(chosen) as Form;
+      next.values = order ? { ...order.values } : freshValues(next, today());
+      await show(next, bytes, await openPdf(bytes), to, order?.id);
     });
 
   const goHome = () =>
@@ -140,20 +148,39 @@
     const name = [form!.name, ...fields.filter((f) => f.inName).map(text)].filter(Boolean).join(', ').replace(/[\\/:*?"<>|\n]/g, '-');
     const path = await save({ defaultPath: `${name}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (!path) return;
+    const printed = $state.snapshot(form!) as Form;
+    let done = false;
     await attempt('Nie udało się zapisać pliku. Sprawdź, czy nie jest otwarty w innym programie.', async () => {
       const font = new Uint8Array(await (await fetch(fontUrl)).arrayBuffer());
-      await writeFile(path, await writePdf($state.snapshot(form!) as Form, template, font, signature?.bytes ?? null));
+      await writeFile(path, await writePdf(printed, template, font, signature?.bytes ?? null));
+      done = true;
+    });
+    if (!done) return;
+    await attempt('Nie udało się zapamiętać zmian.', async () => {
+      form!.orders = form!.orders.filter((o) => o.id !== orderId);
+      before = printed.values;
       saved = path;
+      await flush();
     });
   };
 
   const newOrder = () => {
-    const keep = new Set(form!.fields.map((f) => f.key).filter((key) => remembered(form!, key)));
-    form!.values = { ...Object.fromEntries(Object.entries(form!.values).filter(([k]) => keep.has(k))), signature: form!.values.signature, date: today() };
+    orderId = crypto.randomUUID();
+    form!.values = freshValues(form!, today());
+    before = { ...form!.values };
+  };
+
+  const removeOrder = async (from: Form, order: Order) => {
+    if (!(await ask(`Usunąć niedokończone zlecenie „${orderName(from, order.values)}”?`, { title: 'Usuń zlecenie', kind: 'warning', okLabel: 'Usuń', cancelLabel: 'Anuluj' }))) return;
+    await attempt('Nie udało się usunąć zlecenia.', async () => {
+      const kept = $state.snapshot(from) as Form;
+      await store.saveForm({ ...kept, orders: kept.orders.filter((o) => o.id !== order.id) });
+      forms = await store.listForms();
+    });
   };
 
   const removeForm = async () => {
-    if (!(await ask(`Usunąć formularz „${form!.name}” razem z zapamiętanymi danymi?`, { title: 'Usuń formularz', kind: 'warning', okLabel: 'Usuń', cancelLabel: 'Anuluj' }))) return;
+    if (!(await ask(`Usunąć formularz „${form!.name}” razem z zapamiętanymi danymi${form!.orders.length ? ` i niedokończonymi zleceniami (${form!.orders.length})` : ''}?`, { title: 'Usuń formularz', kind: 'warning', okLabel: 'Usuń', cancelLabel: 'Anuluj' }))) return;
     await attempt('Nie udało się usunąć formularza.', async () => {
       clearTimeout(timer);
       const { id } = form!;
@@ -166,7 +193,7 @@
 
 <header class="bar">
   {#if view !== 'home'}
-    <button class="btn quiet icon" aria-label="Wróć do listy formularzy" onclick={goHome}>
+    <button class="btn quiet icon" aria-label="Wróć do listy formularzy" disabled={busy} onclick={goHome}>
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 6 10l6 6" /></svg>
     </button>
   {/if}
@@ -185,7 +212,7 @@
 {#if problem}<div class="problem" role="alert"><span>{problem}</span><button class="btn" onclick={() => (problem = '')}>Zamknij</button></div>{/if}
 
 {#if view === 'home'}
-  <Home {forms} {busy} onadd={add} onopen={(f) => openForm(f, 'fill')} onsetup={(f) => openForm(f, 'setup')} />
+  <Home {forms} {busy} onadd={add} onopen={(f) => openForm(f, 'fill')} onsetup={(f) => openForm(f, 'setup')} onresume={(f, order) => openForm(f, 'fill', order)} onremove={removeOrder} />
 {:else if form && doc}
   {#if view === 'setup'}
     <Setup {form} {doc} ondelete={removeForm} />
