@@ -5,7 +5,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { expect, test } from 'vitest';
 import { detect } from '../src/lib/detect';
 import { readPage } from '../src/lib/read';
-import { freshValues, keepOrder, withOrders, type Form } from '../src/lib/types';
+import { freshValues, keepOrder, orderName, withOrders, type Form } from '../src/lib/types';
 import { writePdf } from '../src/lib/write';
 
 const font = new Uint8Array(readFileSync('src/assets/LiberationSans-Regular.ttf'));
@@ -82,4 +82,8 @@ test('keeps unfinished orders apart and starts new ones with only the remembered
   enter(old.id, { [address]: 'Poprawiony adres' });
   expect(f.orders.map((o) => o.values[address])).toEqual(['Poprawiony adres', 'Nowy adres']);
   expect(freshValues(f, '23.12.2026')[nip]).toBe('222');
+
+  expect(orderName(f, f.orders[0].values)).toBe('Poprawiony adres');
+  f.fields = f.fields.filter((o) => o.key !== address);
+  expect(orderName(f, f.orders[0].values)).toBe('Zlecenie bez nazwy');
 });

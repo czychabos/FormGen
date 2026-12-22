@@ -56,7 +56,9 @@ export function orderName(form: Form, values: Values): string {
   const named = entered.filter((f, i) => f.inName && f.section !== 'hidden' && entered.findIndex((o) => o.key === f.key) === i);
   if (named.length) return named.map((f) => values[f.key]).join(', ');
   const [first] = entered;
-  return first.kind === 'check' || first.kind === 'strike' ? first.name || 'Pole bez nazwy' : String(values[first.key]);
+  if (!first) return 'Zlecenie bez nazwy';
+  const value = values[first.key];
+  return first.kind === 'strike' || typeof value !== 'string' ? first.name || 'Pole bez nazwy' : value;
 }
 
 export function withOrders(form: Omit<Form, 'last' | 'orders'> & Partial<Form>): Form {
