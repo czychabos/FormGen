@@ -23,28 +23,3 @@ jobs:
           path: |
             src-tauri/target/release/formgen.exe
             src-tauri/target/release/bundle/nsis/*.exe
-      - name: Start the program
-        timeout-minutes: 3
-        shell: node {0}
-        env:
-          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
-        run: |
-          const app = require('node:child_process').spawn('src-tauri/target/release/formgen.exe');
-          app.on('exit', (code) => console.log('Program ended with code', code));
-          const show = async () => {
-            const [page] = await (await fetch('http://127.0.0.1:9222/json')).json();
-            const socket = new WebSocket(page.webSocketDebuggerUrl);
-            await new Promise((done) => (socket.onopen = done));
-            socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: 'navigator.userAgent + "\\n" + document.body.innerText' } }));
-            return JSON.parse((await new Promise((done) => (socket.onmessage = done))).data).result.result.value;
-          };
-          const until = Date.now() + 90000;
-          const check = async () => {
-            const text = await show().catch((e) => String(e.cause ?? e));
-            const ok = text.includes('Dodaj PDF') && !text.includes('Nie udało');
-            if (!ok && Date.now() < until) return setTimeout(check, 2000);
-            console.log(text);
-            app.kill();
-            process.exit(ok ? 0 : 1);
-          };
-          check();

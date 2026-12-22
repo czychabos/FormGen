@@ -18,24 +18,11 @@ jobs:
         env:
           WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
         run: |
-          Get-ChildItem -Recurse -File app | % { "$($_.FullName) $($_.Length)" }
-          whoami /groups | Select-String "Mandatory"
-          Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}' | Select pv
-          $exe = (Get-ChildItem -Recurse app -Filter formgen.exe).FullName
-          $app = Start-Process $exe -PassThru
-          Start-Sleep 25
-          $app.Refresh()
-          "exited $($app.HasExited) title [$($app.MainWindowTitle)] handle $($app.MainWindowHandle)"
-          Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe'" | % { $_.CommandLine.Substring(0, [Math]::Min(900, $_.CommandLine.Length)); '--' }
-          Get-NetTCPConnection -State Listen | ? LocalPort -eq 9222 | Format-Table
-          Get-ChildItem -Recurse -Depth 2 $env:LOCALAPPDATA\pl.formgen.app | Select -First 10 | % FullName
-          Get-WinEvent -LogName Application -MaxEvents 15 | Format-List TimeCreated, ProviderName, Message | Out-String -Width 300 | % { $_.Substring(0, [Math]::Min(2500, $_.Length)) }
-          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-          $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-          [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0, 0, 0, 0, $m.Size)
-          $m.Save("$pwd\s.jpg", [System.Drawing.Imaging.ImageFormat]::Jpeg)
-          'IMGSTART'
-          $t = [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\s.jpg"))
-          for ($i = 0; $i -lt $t.Length; $i += 4000) { 'IMG:' + $t.Substring($i, [Math]::Min(4000, $t.Length - $i)) }
+          $setup = (Get-ChildItem -Recurse app -Filter *setup.exe).FullName
+          $p = Start-Process $setup /S -Wait -PassThru; "installer code $($p.ExitCode)"
+          Get-ChildItem -Recurse $env:LOCALAPPDATA\FormGen | % { "$($_.FullName) $($_.Length)" }
+          Get-ChildItem -Recurse "$env:APPDATA\Microsoft\Windows\Start Menu" -Filter *FormGen* | % FullName
+          $app = Start-Process $env:LOCALAPPDATA\FormGen\formgen.exe -PassThru
+          Start-Sleep 15
+          $app.Refresh(); "exited $($app.HasExited) title [$($app.MainWindowTitle)]"
           Stop-Process $app
