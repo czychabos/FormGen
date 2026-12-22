@@ -17,6 +17,17 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run tauri build
+      - name: Start the program
+        shell: pwsh
+        env:
+          WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: --remote-debugging-port=9222
+        run: |
+          $app = Start-Process src-tauri/target/release/formgen.exe -PassThru
+          $page = Invoke-RestMethod http://127.0.0.1:9222/json -MaximumRetryCount 20 -RetryIntervalSec 2
+          $page | Format-List title, url
+          if ($app.HasExited -or $page[0].title -ne 'FormGen') { exit 1 }
+          Get-ChildItem src-tauri/target/release/formgen.exe, src-tauri/target/release/bundle/nsis/*.exe | Format-Table Name, Length
+          Stop-Process $app
       - uses: actions/upload-artifact@v7
         with:
           name: FormGen-windows
