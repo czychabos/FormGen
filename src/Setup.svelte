@@ -1,7 +1,7 @@
 <script lang="ts">
   import Page from './Page.svelte';
   import type { Doc } from './lib/pdf';
-  import type { Box, Field, Form, Kind, Section } from './lib/types';
+  import { remembered, type Box, type Field, type Form, type Kind, type Section } from './lib/types';
 
   let { form, doc, ondelete }: { form: Form; doc: Doc; ondelete: () => void } = $props();
 
@@ -27,7 +27,7 @@
   ];
   const sections: [Section, string][] = [
     ['order', 'W każdym zleceniu'],
-    ['company', 'Dane firmy (zapamiętane)'],
+    ['company', 'Dane firmy'],
     ['extra', 'Rzadko używane'],
     ['hidden', 'Nie pokazuj, wypełnia ktoś inny'],
   ];
@@ -39,6 +39,9 @@
   const setKind = (f: Field, kind: Kind) => {
     if (dated(f.kind) !== dated(kind)) f.key = dated(kind) ? 'date' : f.id;
     f.kind = kind;
+  };
+  const setKeep = (f: Field, keep: boolean) => {
+    for (const o of form.fields) if (o.key === f.key) o.keep = keep;
   };
   const remove = (f: Field) => {
     const heir = form.fields.find((o) => o.id !== f.id && o.key === f.id);
@@ -159,6 +162,9 @@
               {#each linkable as o (o.id)}<option value={o.id}>{o.name} (strona {o.page})</option>{/each}
             </select>
           </div>
+        {/if}
+        {#if !dated(f.kind) && f.kind !== 'sign'}
+          <label class="tick"><input type="checkbox" checked={remembered(form, f.key)} onchange={(e) => setKeep(f, e.currentTarget.checked)} />Zapamiętaj na następne zlecenia</label>
         {/if}
         {#if f.kind === 'text' || f.kind === 'multi' || dated(f.kind)}
           <label class="tick"><input type="checkbox" bind:checked={f.required} />Wymagane przed zapisem</label>

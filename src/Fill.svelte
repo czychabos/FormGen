@@ -4,7 +4,7 @@
   import type { Doc } from './lib/pdf';
   import { layout, signatureBox } from './lib/layout';
   import type { Signature } from './lib/signature';
-  import type { Field, Form } from './lib/types';
+  import { remembered, type Field, type Form } from './lib/types';
 
   let { form, doc, signature, saved, missing, onsignature, onnew }: {
     form: Form;
@@ -64,13 +64,15 @@
   });
 </script>
 
+{#snippet memo(f: Field)}{#if remembered(form, f.key)}<span class="memo">zapamiętane</span>{/if}{/snippet}
+
 {#snippet entry(f: Field)}
   {const hint = $derived(note(f.key))}
   <div class="field">
     {#if f.kind === 'check'}
-      <label class="tick"><input type="checkbox" checked={form.values[f.key] === true} onchange={(e) => (form.values[f.key] = e.currentTarget.checked)} onfocus={() => go(f.key)} />{f.name || 'Pole bez nazwy'}</label>
+      <label class="tick"><input type="checkbox" checked={form.values[f.key] === true} onchange={(e) => (form.values[f.key] = e.currentTarget.checked)} onfocus={() => go(f.key)} />{f.name || 'Pole bez nazwy'}{@render memo(f)}</label>
     {:else if f.kind === 'strike' && f.choices}
-      <span class="label">{f.name || 'Pole bez nazwy'}</span>
+      <span class="label">{f.name || 'Pole bez nazwy'}{@render memo(f)}</span>
       <div class="choices">
         {#each [['a', f.choices[0].label], ['b', f.choices[1].label], ['', 'Nie skreślaj']] as [value, label]}
           {const on = $derived((form.values[f.key] || '') === value)}
@@ -78,7 +80,7 @@
         {/each}
       </div>
     {:else}
-      <label for={f.id}>{f.name || 'Pole bez nazwy'}{f.required ? ' *' : ''}</label>
+      <label for={f.id}>{f.name || 'Pole bez nazwy'}{f.required ? ' *' : ''}{@render memo(f)}</label>
       {#if f.kind === 'multi'}
         <textarea id={f.id} rows="4" value={(form.values[f.key] as string) || ''} oninput={(e) => (form.values[f.key] = e.currentTarget.value)} onfocus={() => go(f.key)}></textarea>
       {:else}
@@ -89,13 +91,13 @@
   </div>
 {/snippet}
 
-{#snippet group(section: 'company' | 'extra', title: string, detail: string)}
+{#snippet group(section: 'company' | 'extra', title: string)}
   {const items = $derived(entries.filter((f) => f.section === section))}
   {#if items.length}
     <section class="group">
       <button class="fold" aria-expanded={open[section]} onclick={() => (open[section] = !open[section])}>
         <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4" /></svg>
-        {title} <span>{detail}</span>
+        {title}
       </button>
       {#if open[section]}{#each items as f (f.key)}{@render entry(f)}{/each}{/if}
     </section>
@@ -124,8 +126,8 @@
         <p class="note">Bez podpisu w pliku zostanie puste miejsce do podpisania ręcznie.</p>
       </section>
     {/if}
-    {@render group('company', 'Dane firmy', 'zapamiętane')}
-    {@render group('extra', 'Rzadko używane', '')}
+    {@render group('company', 'Dane firmy')}
+    {@render group('extra', 'Rzadko używane')}
   </main>
 
   <Page {doc} {form} {marked} focus={focusAt} bind:page>
@@ -144,6 +146,12 @@
 </div>
 
 <style>
+  .memo {
+    margin-left: 8px;
+    font-size: 13.5px;
+    font-weight: 400;
+    color: var(--soft);
+  }
   .choices {
     display: flex;
     flex-wrap: wrap;
@@ -198,10 +206,6 @@
     background: none;
     font-weight: 700;
     text-align: left;
-  }
-  .fold span {
-    font-weight: 400;
-    color: var(--soft);
   }
   .fold svg {
     transition: transform 150ms;

@@ -10,7 +10,7 @@
   import { createForm, openPdf, today, type Doc } from './lib/pdf';
   import { cleanSignature, loadSignature, type Signature } from './lib/signature';
   import * as store from './lib/store';
-  import type { Field, Form } from './lib/types';
+  import { remembered, type Field, type Form } from './lib/types';
   import { writePdf } from './lib/write';
 
   let view = $state<'home' | 'setup' | 'fill'>('home');
@@ -136,7 +136,7 @@
   };
 
   const newOrder = () => {
-    const keep = new Set(form!.fields.filter((f) => f.section === 'company').map((f) => f.key));
+    const keep = new Set(form!.fields.map((f) => f.key).filter((key) => remembered(form!, key)));
     form!.values = { ...Object.fromEntries(Object.entries(form!.values).filter(([k]) => keep.has(k))), signature: form!.values.signature, date: today() };
   };
 

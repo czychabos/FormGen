@@ -11,6 +11,7 @@ export type Field = Box & {
   key: string;
   required: boolean;
   inName: boolean;
+  keep?: boolean;
   choices?: [Choice, Choice];
   comb?: number;
 };
@@ -30,3 +31,5 @@ export type PageContent = {
   images: Box[];
   widgets: (Box & { name: string; kind: Kind })[];
 };
+
+export const remembered = (form: Form, key: string) => form.fields.some((f) => f.key === key && (f.keep ?? f.section === 'company'));

@@ -9,7 +9,7 @@ The same official PDF forms are filled in again and again. Reworking an old PDF 
 - Add any PDF form. Fields are detected, then corrected by the user once per form.
 - Fill in on the left, see the exact page on the right.
 - One value can fill several places, such as the date.
-- Company details are remembered. The signature image is optional per order.
+- Any field can be remembered for the next order. Company details are remembered by default. The signature image is optional per order.
 - Every saved PDF starts from the untouched empty form, so nothing from earlier orders can leak.
 - Offline, one person, one Windows computer, Polish interface, one small executable that also runs without installing.
 
@@ -59,7 +59,7 @@ Building the program:
 - Kinds: text, multi-line text, date, checkbox, choice to strike out, signature, date and signature.
 - Text starts at 10 pt and shrinks to 7 pt. Below that the program warns.
 - Saving stops if a required field is empty.
-- Unfinished work is kept when the program closes. "Nowe zlecenie" clears order values and keeps company details.
+- Unfinished work is kept when the program closes. "Nowe zlecenie" keeps the remembered fields and clears the rest.
 
 ## Data
 
