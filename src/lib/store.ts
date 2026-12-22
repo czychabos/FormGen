@@ -1,5 +1,5 @@
 import { BaseDirectory, exists, mkdir, readDir, readFile, readTextFile, remove, rename, writeFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import type { Form } from './types';
+import { withOrders, type Form } from './types';
 
 const base = { baseDir: BaseDirectory.AppData };
 const inside = { oldPathBaseDir: BaseDirectory.AppData, newPathBaseDir: BaseDirectory.AppData };
@@ -8,7 +8,7 @@ const folder = (id: string) => `forms/${id}`;
 export async function listForms(): Promise<Form[]> {
   if (!(await exists('forms', base))) return [];
   const entries = await readDir('forms', base);
-  const forms = await Promise.all(entries.map(async (e) => JSON.parse(await readTextFile(`${folder(e.name)}/form.json`, base)) as Form));
+  const forms = await Promise.all(entries.map(async (e) => withOrders(JSON.parse(await readTextFile(`${folder(e.name)}/form.json`, base)))));
   return forms.sort((a, b) => a.name.localeCompare(b.name, 'pl'));
 }
 

@@ -5,7 +5,7 @@ import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { expect, test } from 'vitest';
 import { detect } from '../src/lib/detect';
 import { readPage } from '../src/lib/read';
-import type { Form } from '../src/lib/types';
+import { freshValues, keepOrder, withOrders, type Form } from '../src/lib/types';
 import { writePdf } from '../src/lib/write';
 
 const font = new Uint8Array(readFileSync('src/assets/LiberationSans-Regular.ttf'));
@@ -34,7 +34,7 @@ async function read(bytes: Uint8Array) {
   return readPage(await doc.getPage(1), pdfjs.OPS);
 }
 
-const form = (fields: Form['fields'], values: Form['values']): Form => ({ id: 'f', name: 'Test', pages: [{ w: 595, h: 842 }], fields, values });
+const form = (fields: Form['fields'], values: Form['values']): Form => withOrders({ id: 'f', name: 'Test', pages: [{ w: 595, h: 842 }], fields, values });
 
 test('finds the fields and leaves the other party signature alone', async () => {
   const fields = detect([await read(await blankForm())]);
@@ -57,4 +57,29 @@ test.each([0, 90, 180, 270])('writes values inside their fields on a page rotate
   const written = glyphs.filter((g) => 'Żółć'.includes(g.ch) && g.x >= place.x && g.x < place.x + 40 && g.y > place.y && g.y < place.y + place.h);
   expect(written.map((g) => g.ch).join('')).toBe('Żółć');
   expect(glyphs.some((g) => g.ch === '2')).toBe(false);
+});
+
+test('keeps unfinished orders apart and starts new ones with only the remembered fields', async () => {
+  const fields = detect([await read(await blankForm())]);
+  const [address, nip] = fields.map((f) => f.key);
+  const f = form(fields, { [address]: 'Stary adres', [nip]: '111' });
+  expect(f.orders.map((o) => o.values[address])).toEqual(['Stary adres']);
+
+  const enter = (id: string, change: Form['values']) => {
+    const before = f.values;
+    f.values = { ...before, ...change };
+    keepOrder(f, id, before);
+  };
+  f.values = freshValues(f, '22.12.2026');
+  expect(f.values).toEqual({ [nip]: '111', signature: false, date: '22.12.2026' });
+  enter('new', { [nip]: '222' });
+  expect(f.orders).toHaveLength(1);
+  enter('new', { [address]: 'Nowy adres' });
+  expect(f.orders.map((o) => [o.values[address], o.values[nip]])).toEqual([['Nowy adres', '222'], ['Stary adres', '111']]);
+
+  const old = f.orders[1];
+  f.values = { ...old.values };
+  enter(old.id, { [address]: 'Poprawiony adres' });
+  expect(f.orders.map((o) => o.values[address])).toEqual(['Poprawiony adres', 'Nowy adres']);
+  expect(freshValues(f, '23.12.2026')[nip]).toBe('222');
 });

@@ -47,7 +47,7 @@
     const heir = form.fields.find((o) => o.id !== f.id && o.key === f.id);
     if (heir) {
       for (const o of form.fields) if (o.key === f.id) o.key = heir.id;
-      form.values[heir.id] = form.values[f.id] ?? '';
+      for (const values of [form.values, form.last, ...form.orders.map((o) => o.values)]) values[heir.id] = values[f.id] ?? '';
     }
     form.fields = form.fields.filter((o) => o.id !== f.id);
     selectedId = '';

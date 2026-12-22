@@ -17,7 +17,7 @@ The same official PDF forms are filled in again and again. Reworking an old PDF 
 ## Not included
 
 - Text recognition on scans. Fields on scans are detected from their lines and boxes, but the user types the names.
-- Order history, cloud sync, several users, qualified electronic signatures.
+- History of finished orders, cloud sync, several users, qualified electronic signatures.
 
 ## Approaches
 
@@ -60,7 +60,8 @@ Building the program:
 - Kinds: text, multi-line text, date, checkbox, choice to strike out, signature, date and signature.
 - Text starts at 10 pt and shrinks to 7 pt. Below that the program warns.
 - Saving stops if a required field is empty.
-- Unfinished work is kept when the program closes. "Nowe zlecenie" keeps the remembered fields and clears the rest.
+- Every change is saved by itself. A form can have several unfinished orders, listed under it on the start screen in a list that folds up. An order is listed once a field that is not remembered is filled in, and leaves the list when its PDF is saved. Changing it after that lists it again.
+- "Nowe zlecenie" starts from the last entered remembered fields. Orders already started keep their own values.
 
 ## Data
 

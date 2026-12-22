@@ -16,7 +16,8 @@ export type Field = Box & {
   comb?: number;
 };
 export type Values = Record<string, string | boolean>;
-export type Form = { id: string; name: string; pages: { w: number; h: number }[]; fields: Field[]; values: Values };
+export type Order = { id: string; values: Values; changed?: number };
+export type Form = { id: string; name: string; pages: { w: number; h: number }[]; fields: Field[]; values: Values; last: Values; orders: Order[] };
 
 export type Glyph = { ch: string; x: number; y: number; w: number; size: number };
 export type Seg = { x1: number; y1: number; x2: number; y2: number };
@@ -33,3 +34,33 @@ export type PageContent = {
 };
 
 export const remembered = (form: Form, key: string) => form.fields.some((f) => f.key === key && (f.keep ?? f.section === 'company'));
+
+const filled = (form: Form, values: Values) => form.fields.filter((f) => f.key !== 'date' && !remembered(form, f.key) && values[f.key]);
+
+export const freshValues = (form: Form, date: string): Values => ({
+  ...Object.fromEntries(Object.entries(form.last).filter(([key]) => remembered(form, key))),
+  signature: form.last.signature ?? false,
+  date,
+});
+
+export function keepOrder(form: Form, id: string, before: Values): void {
+  const changes = Object.entries(form.values).filter(([key, value]) => value !== before[key]);
+  if (!changes.length) return;
+  Object.assign(form.last, Object.fromEntries(changes));
+  const others = form.orders.filter((o) => o.id !== id);
+  form.orders = filled(form, form.values).length ? [{ id, values: { ...form.values }, changed: Date.now() }, ...others] : others;
+}
+
+export function orderName(form: Form, values: Values): string {
+  const entered = filled(form, values);
+  const named = entered.filter((f, i) => f.inName && f.section !== 'hidden' && entered.findIndex((o) => o.key === f.key) === i);
+  if (named.length) return named.map((f) => values[f.key]).join(', ');
+  const [first] = entered;
+  return first.kind === 'check' || first.kind === 'strike' ? first.name || 'Pole bez nazwy' : String(values[first.key]);
+}
+
+export function withOrders(form: Omit<Form, 'last' | 'orders'> & Partial<Form>): Form {
+  const full: Form = { last: { ...form.values }, orders: [], ...form };
+  if (!form.orders && filled(full, form.values).length) full.orders = [{ id: crypto.randomUUID(), values: { ...form.values } }];
+  return full;
+}
