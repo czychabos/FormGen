@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import Page from './Page.svelte';
   import type { Doc } from './lib/pdf';
   import { layout, signatureBox } from './lib/layout';
@@ -17,7 +18,7 @@
 
   let page = $state(1);
   let active = $state('');
-  let open = $state({ company: false, extra: false });
+  let open = $state({ company: untrack(() => !form.fields.some((f) => f.section === 'company' && form.values[f.key])), extra: false });
   let panel: HTMLElement;
 
   const pen = document.createElement('canvas').getContext('2d')!;
