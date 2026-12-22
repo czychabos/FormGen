@@ -1,0 +1,209 @@
+<script lang="ts">
+  import { getCurrentWindow, type Theme } from '@tauri-apps/api/window';
+  import { ask, open, save } from '@tauri-apps/plugin-dialog';
+  import { readFile, writeFile } from '@tauri-apps/plugin-fs';
+  import { onMount, tick } from 'svelte';
+  import Fill from './Fill.svelte';
+  import Home from './Home.svelte';
+  import Setup from './Setup.svelte';
+  import fontUrl from './assets/LiberationSans-Regular.ttf?url';
+  import { createForm, openPdf, today, type Doc } from './lib/pdf';
+  import { cleanSignature, loadSignature, type Signature } from './lib/signature';
+  import * as store from './lib/store';
+  import { remembered, type Field, type Form } from './lib/types';
+  import { writePdf } from './lib/write';
+
+  const setLook = (look: string) => {
+    document.documentElement.style.colorScheme = look;
+    getCurrentWindow().setTheme(look as Theme);
+  };
+  const chosen = localStorage.getItem('look');
+  if (chosen) setLook(chosen);
+  const switchLook = () => {
+    const look = localStorage.getItem('look') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    localStorage.setItem('look', look === 'dark' ? 'light' : 'dark');
+    setLook(localStorage.getItem('look')!);
+  };
+
+  let view = $state<'home' | 'setup' | 'fill'>('home');
+  let forms = $state<Form[]>([]);
+  let form = $state<Form | null>(null);
+  let doc = $state.raw<Doc | null>(null);
+  let signature = $state.raw<Signature | null>(null);
+  let template: Uint8Array;
+  let busy = $state(false);
+  let problem = $state('');
+  let saved = $state('');
+  let missing = $state.raw<Field[]>([]);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let written = '';
+
+  const attempt = async (text: string, action: () => Promise<void>) => {
+    problem = '';
+    busy = true;
+    try {
+      await action();
+    } catch (e) {
+      console.error(e);
+      problem = `${text} ${(e as { name?: string }).name === 'PasswordException' ? 'Plik jest zabezpieczony hasłem.' : e instanceof Error ? e.message : e}`;
+    }
+    busy = false;
+  };
+
+  const flush = async () => {
+    clearTimeout(timer);
+    if (!form) return;
+    const text = JSON.stringify(form);
+    if (text === written) return;
+    written = text;
+    await store.saveForm($state.snapshot(form));
+  };
+
+  $effect(() => {
+    if (!form || JSON.stringify(form) === written) return;
+    saved = '';
+    missing = [];
+    clearTimeout(timer);
+    timer = setTimeout(() => flush().catch((e) => (problem = `Nie udało się zapamiętać zmian. ${e}`)), 400);
+  });
+
+  onMount(() => {
+    attempt('Nie udało się wczytać formularzy.', async () => {
+      forms = await store.listForms();
+      const png = await store.readSignature();
+      if (png) signature = await loadSignature(png);
+      await document.fonts.load('10px FormSans');
+    });
+    const closing = getCurrentWindow().onCloseRequested(flush);
+    return () => closing.then((stop) => stop());
+  });
+
+  const show = async (next: Form, bytes: Uint8Array, opened: Doc, to: 'setup' | 'fill') => {
+    template = bytes;
+    doc = opened;
+    written = JSON.stringify(next);
+    form = next;
+    saved = '';
+    missing = [];
+    view = to;
+  };
+
+  const openForm = (chosen: Form, to: 'setup' | 'fill') =>
+    attempt('Nie udało się otworzyć formularza.', async () => {
+      const bytes = await store.readTemplate(chosen.id);
+      await show($state.snapshot(chosen) as Form, bytes, await openPdf(bytes), to);
+    });
+
+  const goHome = () =>
+    attempt('Nie udało się zapamiętać zmian.', async () => {
+      await flush();
+      forms = await store.listForms();
+      view = 'home';
+      form = null;
+      await tick();
+      doc?.loadingTask.destroy();
+      doc = null;
+    });
+
+  const add = async () => {
+    const path = await open({ filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (!path) return;
+    await attempt('Nie udało się dodać pliku.', async () => {
+      const bytes = await readFile(path);
+      const opened = await openPdf(bytes);
+      const name = path.split(/[\\/]/).pop()!.replace(/\.pdf$/i, '');
+      const created = await createForm(opened, name);
+      await store.addForm(created, bytes);
+      await show(created, bytes, opened, 'setup');
+    });
+  };
+
+  const chooseSignature = async () => {
+    const path = await open({ filters: [{ name: 'Obraz', extensions: ['png', 'jpg', 'jpeg', 'webp', 'bmp'] }] });
+    if (!path) return;
+    await attempt('Nie udało się wczytać podpisu.', async () => {
+      const png = await cleanSignature(await readFile(path));
+      await store.saveSignature(png);
+      signature = await loadSignature(png);
+      form!.values.signature = true;
+    });
+  };
+
+  const text = (f: Field) => String(form!.values[f.key] ?? '').trim();
+
+  const savePdf = async () => {
+    const seen = new Set<string>();
+    const fields = form!.fields.filter((f) => f.section !== 'hidden' && !seen.has(f.key) && seen.add(f.key));
+    missing = form!.fields.filter((f) => f.required && f.section !== 'hidden' && !text(f) && !form!.fields.some((o) => o.required && o.key === f.key && form!.fields.indexOf(o) < form!.fields.indexOf(f)));
+    saved = '';
+    if (missing.length) return;
+    const name = [form!.name, ...fields.filter((f) => f.inName).map(text)].filter(Boolean).join(', ').replace(/[\\/:*?"<>|\n]/g, '-');
+    const path = await save({ defaultPath: `${name}.pdf`, filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (!path) return;
+    await attempt('Nie udało się zapisać pliku. Sprawdź, czy nie jest otwarty w innym programie.', async () => {
+      const font = new Uint8Array(await (await fetch(fontUrl)).arrayBuffer());
+      await writeFile(path, await writePdf($state.snapshot(form!) as Form, template, font, signature?.bytes ?? null));
+      saved = path;
+    });
+  };
+
+  const newOrder = () => {
+    const keep = new Set(form!.fields.map((f) => f.key).filter((key) => remembered(form!, key)));
+    form!.values = { ...Object.fromEntries(Object.entries(form!.values).filter(([k]) => keep.has(k))), signature: form!.values.signature, date: today() };
+  };
+
+  const removeForm = async () => {
+    if (!(await ask(`Usunąć formularz „${form!.name}” razem z zapamiętanymi danymi?`, { title: 'Usuń formularz', kind: 'warning', okLabel: 'Usuń', cancelLabel: 'Anuluj' }))) return;
+    await attempt('Nie udało się usunąć formularza.', async () => {
+      clearTimeout(timer);
+      const { id } = form!;
+      form = null;
+      await store.deleteForm(id);
+      await goHome();
+    });
+  };
+</script>
+
+<header class="bar">
+  {#if view !== 'home'}
+    <button class="btn quiet icon" aria-label="Wróć do listy formularzy" onclick={goHome}>
+      <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 6 10l6 6" /></svg>
+    </button>
+  {/if}
+  <h1>{form?.name ?? 'FormGen'}</h1>
+  <button class="btn quiet icon" aria-label="Zmień wygląd: jasny lub ciemny" title="Zmień wygląd: jasny lub ciemny" onclick={switchLook}>
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" /></svg>
+  </button>
+  {#if view === 'setup'}
+    <button class="btn go" onclick={() => (view = 'fill')}>Gotowe, przejdź do wypełniania</button>
+  {:else if view === 'fill'}
+    <button class="btn quiet" onclick={() => (view = 'setup')}>Edytuj pola</button>
+    <button class="btn go" disabled={busy} onclick={savePdf}>Zapisz PDF</button>
+  {/if}
+</header>
+
+{#if problem}<div class="problem" role="alert"><span>{problem}</span><button class="btn" onclick={() => (problem = '')}>Zamknij</button></div>{/if}
+
+{#if view === 'home'}
+  <Home {forms} {busy} onadd={add} onopen={(f) => openForm(f, 'fill')} onsetup={(f) => openForm(f, 'setup')} />
+{:else if form && doc}
+  {#if view === 'setup'}
+    <Setup {form} {doc} ondelete={removeForm} />
+  {:else}
+    <Fill {form} {doc} {signature} {saved} {missing} onsignature={chooseSignature} onnew={newOrder} />
+  {/if}
+{/if}
+
+<style>
+  .problem {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 10px 24px;
+    background: var(--alarm);
+    color: var(--error);
+    font-weight: 600;
+  }
+</style>

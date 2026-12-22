@@ -1,0 +1,60 @@
+import { readFileSync } from 'node:fs';
+import { PDFDocument, degrees, rgb } from '@cantoo/pdf-lib';
+import fontkit from '@pdf-lib/fontkit';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { expect, test } from 'vitest';
+import { detect } from '../src/lib/detect';
+import { readPage } from '../src/lib/read';
+import type { Form } from '../src/lib/types';
+import { writePdf } from '../src/lib/write';
+
+const font = new Uint8Array(readFileSync('src/assets/LiberationSans-Regular.ttf'));
+
+async function blankForm(angle = 0): Promise<Uint8Array> {
+  const pdf = await PDFDocument.create();
+  pdf.registerFontkit(fontkit);
+  const sans = await pdf.embedFont(font);
+  const page = pdf.addPage([595, 842]);
+  const write = (text: string, y: number, size = 10) => page.drawText(text, { x: 60, y, size, font: sans });
+  write(`Adres obiektu: ${'.'.repeat(90)}`, 700);
+  write(`NIP ${'.'.repeat(60)}`, 670);
+  write('Usługa bezpłatna: tak / nie', 640);
+  page.drawRectangle({ x: 60, y: 608, width: 10, height: 10, borderWidth: 1, borderColor: rgb(0, 0, 0) });
+  page.drawText('Pełnomocnictwo', { x: 76, y: 609, size: 10, font: sans });
+  write('.'.repeat(90), 560);
+  write('(data, podpis Zleceniodawcy)', 548, 7);
+  write('.'.repeat(90), 520);
+  write('(data, podpis Zleceniobiorcy)', 508, 7);
+  page.setRotation(degrees(angle));
+  return pdf.save();
+}
+
+async function read(bytes: Uint8Array) {
+  const doc = await pdfjs.getDocument({ data: bytes.slice(), verbosity: 0 }).promise;
+  return readPage(await doc.getPage(1), pdfjs.OPS);
+}
+
+const form = (fields: Form['fields'], values: Form['values']): Form => ({ id: 'f', name: 'Test', pages: [{ w: 595, h: 842 }], fields, values });
+
+test('finds the fields and leaves the other party signature alone', async () => {
+  const fields = detect([await read(await blankForm())]);
+  expect(fields.map((f) => [f.name, f.kind, f.section])).toEqual([
+    ['Adres obiektu', 'text', 'order'],
+    ['NIP', 'text', 'company'],
+    ['Usługa bezpłatna', 'strike', 'order'],
+    ['Pełnomocnictwo', 'check', 'order'],
+    ['Data, podpis Zleceniodawcy', 'dateSign', 'order'],
+    ['Data, podpis Zleceniobiorcy', 'dateSign', 'hidden'],
+  ]);
+});
+
+test.each([0, 90, 180, 270])('writes values inside their fields on a page rotated by %i degrees', async (angle) => {
+  const blank = await blankForm();
+  const [address, , , , mine] = detect([await read(blank)]);
+  const place = angle % 180 ? { ...address, x: 100, y: 200, w: 250 } : address;
+  const saved = await writePdf(form([place, { ...mine, section: 'hidden' }], { [place.key]: 'Żółć', date: '22.12.2026' }), await blankForm(angle), font, null);
+  const { glyphs } = await read(saved);
+  const written = glyphs.filter((g) => 'Żółć'.includes(g.ch) && g.x >= place.x && g.x < place.x + 40 && g.y > place.y && g.y < place.y + place.h);
+  expect(written.map((g) => g.ch).join('')).toBe('Żółć');
+  expect(glyphs.some((g) => g.ch === '2')).toBe(false);
+});

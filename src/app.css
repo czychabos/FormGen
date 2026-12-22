@@ -1,0 +1,202 @@
+@font-face {
+  font-family: FormSans;
+  src: url('./assets/LiberationSans-Regular.ttf');
+}
+:root {
+  --ink: light-dark(#14201f, #e4edeb);
+  --soft: light-dark(#3d504e, #a8bbb8);
+  --bar: light-dark(#0f4c4f, #0c3537);
+  --teal: light-dark(#0f4c4f, #1f777b);
+  --deep: light-dark(#0a3436, #17656a);
+  --line: light-dark(#0f4c4f, #5cb9bb);
+  --desk: light-dark(#dbe5e3, #0f1818);
+  --panel: light-dark(#fff, #182423);
+  --input: light-dark(#fff, #0f1818);
+  --pale: light-dark(#eaf1f0, #22312f);
+  --rule: light-dark(#c5d3d1, #30403e);
+  --edge: light-dark(#7d9391, #657c79);
+  --mark: #ffe14d;
+  --error: light-dark(#8a2412, #ffab9a);
+  --alarm: light-dark(#fde8e4, #4a211a);
+  --good: light-dark(#dcefe9, #17403a);
+  --warn: light-dark(#fff4bf, #453b12);
+  color-scheme: light dark;
+}
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  height: 100%;
+}
+body {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--desk);
+  color: var(--ink);
+  font: 15px/1.45 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+}
+::selection {
+  background: var(--mark);
+  color: #14201f;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 19px;
+}
+h2 {
+  font-size: 22px;
+  line-height: 1.25;
+}
+h3 {
+  font-size: 16px;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+.btn {
+  min-height: 42px;
+  padding: 0 18px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+  font-weight: 600;
+  transition: background 120ms;
+}
+.btn:hover {
+  background: var(--pale);
+}
+.btn.main {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: #fff;
+}
+.btn.main:hover {
+  background: var(--deep);
+}
+.btn.go {
+  background: var(--mark);
+  border-color: var(--mark);
+  color: #14201f;
+}
+.btn.go:hover {
+  background: #ffd81f;
+}
+.btn.danger {
+  color: var(--error);
+  border-color: color-mix(in srgb, var(--error) 50%, transparent);
+}
+.btn:disabled {
+  opacity: 0.55;
+}
+input:not([type='checkbox']),
+select,
+textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--input);
+}
+textarea {
+  resize: vertical;
+  display: block;
+}
+input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+  accent-color: var(--line);
+}
+input:not([type='checkbox']):hover,
+select:hover,
+textarea:hover {
+  border-color: var(--line);
+}
+:is(button, input, select, textarea):focus-visible {
+  outline: 3px solid var(--mark);
+  outline-offset: 0;
+  box-shadow: 0 0 0 1px var(--line);
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.field > label,
+.label {
+  font-weight: 600;
+}
+.tick {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+}
+.note {
+  font-size: 13.5px;
+  color: var(--soft);
+}
+.note.bad {
+  color: var(--error);
+}
+.bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 10px 24px;
+  background: var(--bar);
+  color: #fff;
+}
+.bar h1 {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar .btn.quiet {
+  background: transparent;
+  color: #fff;
+  border-color: #8fb5b4;
+}
+.bar .btn.quiet:hover {
+  background: #1d6063;
+}
+.bar .icon {
+  width: 42px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+.work {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(340px, 30%) minmax(0, 1fr);
+}
+.panel {
+  overflow: auto;
+  background: var(--panel);
+  padding: 24px 28px 40px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.panel > * {
+  flex: none;
+}
