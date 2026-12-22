@@ -12,7 +12,8 @@ The same official PDF forms are filled in again and again. Reworking an old PDF 
 - Any field can be remembered for the next order. Company details are remembered by default. The signature image is optional per order.
 - Every saved PDF starts from the untouched empty form, so nothing from earlier orders can leak.
 - Light and dark look. It follows Windows until the user switches it in the program.
-- Offline, one person, one Windows computer, Polish interface, one small executable that also runs without installing.
+- Works offline, one person, one Windows computer, Polish interface, one small installer.
+- Updates itself with one click.
 
 ## Not included
 
@@ -64,4 +65,8 @@ Building the program:
 
 ## Data
 
-`%APPDATA%/pl.formgen.app/forms/<id>/` holds `template.pdf` and `form.json`. `signature.png` sits next to `forms`. Nothing leaves the computer.
+`%APPDATA%/pl.formgen.app/forms/<id>/` holds `template.pdf` and `form.json`. `signature.png` sits next to `forms`. Nothing leaves the computer; the only connection is the update check.
+
+## Updates
+
+Every push to `main` builds version `0.1.<run number>`, signs the installer and uploads it with `latest.json` to `panel.lolada.tech/aktualizacje/formgen/`. FormGen checks that address at start, downloads a newer version in the background and installs it when the user clicks "Zainstaluj". The signing key exists only in the repository secrets and in the owner's backup. Without it, installed copies can't be updated.

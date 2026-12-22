@@ -2,6 +2,7 @@
   import { getCurrentWindow, type Theme } from '@tauri-apps/api/window';
   import { ask, open, save } from '@tauri-apps/plugin-dialog';
   import { readFile, writeFile } from '@tauri-apps/plugin-fs';
+  import { check, type Update } from '@tauri-apps/plugin-updater';
   import { onMount, tick } from 'svelte';
   import Fill from './Fill.svelte';
   import Home from './Home.svelte';
@@ -34,6 +35,7 @@
   let busy = $state(false);
   let problem = $state('');
   let saved = $state('');
+  let update = $state.raw<Update | null>(null);
   let missing = $state.raw<Field[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let written = '';
@@ -67,7 +69,21 @@
     timer = setTimeout(() => flush().catch((e) => (problem = `Nie udało się zapamiętać zmian. ${e}`)), 400);
   });
 
+  const findUpdate = async () => {
+    const found = await check();
+    if (!found) return;
+    await found.download();
+    update = found;
+  };
+
+  const installUpdate = () =>
+    attempt('Nie udało się zainstalować aktualizacji.', async () => {
+      await flush();
+      await update!.install();
+    });
+
   onMount(() => {
+    findUpdate().catch(console.error);
     attempt('Nie udało się wczytać formularzy.', async () => {
       forms = await store.listForms();
       const png = await store.readSignature();
@@ -183,6 +199,7 @@
 </header>
 
 {#if problem}<div class="problem" role="alert"><span>{problem}</span><button class="btn" onclick={() => (problem = '')}>Zamknij</button></div>{/if}
+{#if update}<div class="update" role="status"><span>Nowa wersja {update.version} jest gotowa. FormGen zamknie się na chwilę i otworzy ponownie.</span><button class="btn" disabled={busy} onclick={installUpdate}>Zainstaluj</button></div>{/if}
 
 {#if view === 'home'}
   <Home {forms} {busy} onadd={add} onopen={(f) => openForm(f, 'fill')} onsetup={(f) => openForm(f, 'setup')} />
@@ -195,15 +212,21 @@
 {/if}
 
 <style>
-  .problem {
+  .problem,
+  .update {
     flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     padding: 10px 24px;
+    font-weight: 600;
+  }
+  .problem {
     background: var(--alarm);
     color: var(--error);
-    font-weight: 600;
+  }
+  .update {
+    background: var(--good);
   }
 </style>

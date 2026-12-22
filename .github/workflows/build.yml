@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+concurrency: ${{ github.workflow }}-${{ github.ref }}
 permissions:
   contents: read
 jobs:
@@ -16,13 +17,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npm run tauri build
+      - name: Build with this run's version number
+        shell: bash
+        run: |
+          echo '{"version":"0.1.${{ github.run_number }}"}' > "$RUNNER_TEMP/version.json"
+          npm run tauri build -- --config "$RUNNER_TEMP/version.json"
       - uses: actions/upload-artifact@v7
         with:
           name: FormGen-windows
-          path: |
-            src-tauri/target/release/formgen.exe
-            src-tauri/target/release/bundle/nsis/*.exe
+          path: src-tauri/target/release/bundle/nsis/*.exe
       - name: Check that the window opens
         shell: pwsh
         run: |
@@ -34,3 +37,41 @@ jobs:
           }
           "No window. Program ended: $($app.HasExited)"
           exit 1
+  publish:
+    needs: windows
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    env:
+      VERSION: 0.1.${{ github.run_number }}
+      INSTALLER: FormGen_0.1.${{ github.run_number }}_x64-setup.exe
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: FormGen-windows
+          path: release
+      - name: Sign the installer
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: npm run tauri signer sign -- --app-version "$VERSION" "release/$INSTALLER"
+      - name: Describe the release
+        run: |
+          jq -n --arg version "$VERSION" --arg date "$(date -u +%FT%TZ)" --rawfile signature "release/$INSTALLER.sig" \
+            --arg url "https://panel.lolada.tech/aktualizacje/formgen/$INSTALLER" \
+            '{version: $version, pub_date: $date, platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > release/latest.json
+      - name: Upload the installer, then the description
+        env:
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          mkdir -p ~/.ssh
+          (umask 077; echo "$VPS_SSH_KEY" > ~/.ssh/id_ed25519)
+          echo "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          rsync -p --chmod=F644 "release/$INSTALLER" ubuntu@panel.lolada.tech:
+          rsync -p --chmod=F644 release/latest.json ubuntu@panel.lolada.tech:
