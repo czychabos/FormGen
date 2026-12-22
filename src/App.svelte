@@ -2,7 +2,9 @@
   import { getCurrentWindow, type Theme } from '@tauri-apps/api/window';
   import { ask, open, save } from '@tauri-apps/plugin-dialog';
   import { readFile, writeFile } from '@tauri-apps/plugin-fs';
+  import { check, type Update } from '@tauri-apps/plugin-updater';
   import { onMount, tick } from 'svelte';
+  import Changelog from './Changelog.svelte';
   import Fill from './Fill.svelte';
   import Home from './Home.svelte';
   import Setup from './Setup.svelte';
@@ -34,6 +36,7 @@
   let busy = $state(false);
   let problem = $state('');
   let saved = $state('');
+  let update = $state.raw<Update | null>(null);
   let missing = $state.raw<Field[]>([]);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let written = '';
@@ -67,7 +70,21 @@
     timer = setTimeout(() => flush().catch((e) => (problem = `Nie udało się zapamiętać zmian. ${e}`)), 400);
   });
 
+  const findUpdate = async () => {
+    const found = await check();
+    if (!found) return;
+    await found.download();
+    update = found;
+  };
+
+  const installUpdate = () =>
+    attempt('Nie udało się zainstalować aktualizacji.', async () => {
+      await flush();
+      await update!.install();
+    });
+
   onMount(() => {
+    findUpdate().catch(console.error);
     attempt('Nie udało się wczytać formularzy.', async () => {
       forms = await store.listForms();
       const png = await store.readSignature();
@@ -171,6 +188,7 @@
     </button>
   {/if}
   <h1>{form?.name ?? 'FormGen'}</h1>
+  {#if view === 'home'}<Changelog />{/if}
   <button class="btn quiet icon" aria-label="Zmień wygląd: jasny lub ciemny" title="Zmień wygląd: jasny lub ciemny" onclick={switchLook}>
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" /></svg>
   </button>
@@ -183,6 +201,7 @@
 </header>
 
 {#if problem}<div class="problem" role="alert"><span>{problem}</span><button class="btn" onclick={() => (problem = '')}>Zamknij</button></div>{/if}
+{#if update}<div class="update" role="status"><span>Nowa wersja {update.version} jest gotowa. FormGen zamknie się na chwilę i otworzy ponownie.</span><button class="btn" disabled={busy} onclick={installUpdate}>Zainstaluj</button></div>{/if}
 
 {#if view === 'home'}
   <Home {forms} {busy} onadd={add} onopen={(f) => openForm(f, 'fill')} onsetup={(f) => openForm(f, 'setup')} />
@@ -195,15 +214,21 @@
 {/if}
 
 <style>
-  .problem {
+  .problem,
+  .update {
     flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 16px;
     padding: 10px 24px;
+    font-weight: 600;
+  }
+  .problem {
     background: var(--alarm);
     color: var(--error);
-    font-weight: 600;
+  }
+  .update {
+    background: var(--good);
   }
 </style>
