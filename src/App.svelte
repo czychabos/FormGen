@@ -4,6 +4,7 @@
   import { readFile, writeFile } from '@tauri-apps/plugin-fs';
   import { check, type Update } from '@tauri-apps/plugin-updater';
   import { onMount, tick } from 'svelte';
+  import Changelog from './Changelog.svelte';
   import Fill from './Fill.svelte';
   import Home from './Home.svelte';
   import Setup from './Setup.svelte';
@@ -187,6 +188,7 @@
     </button>
   {/if}
   <h1>{form?.name ?? 'FormGen'}</h1>
+  {#if view === 'home'}<Changelog />{/if}
   <button class="btn quiet icon" aria-label="Zmień wygląd: jasny lub ciemny" title="Zmień wygląd: jasny lub ciemny" onclick={switchLook}>
     <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" /></svg>
   </button>
