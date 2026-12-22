@@ -1,0 +1,75 @@
+name: Update test
+on:
+  push:
+    branches: [claude/project-thread-lgtw2p]
+permissions:
+  contents: read
+jobs:
+  update:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Build an old and a new version with a throwaway key
+        shell: bash
+        run: |
+          npm run tauri signer generate -- --ci -w "$RUNNER_TEMP/key"
+          PUB=$(cat "$RUNNER_TEMP/key.pub")
+          mkdir serve
+          for v in 0.1.900 0.1.901; do
+            echo '{"version":"'$v'","plugins":{"updater":{"pubkey":"'$PUB'","dangerousInsecureTransportProtocol":true,"endpoints":["http://127.0.0.1:8123/latest.json"]}}}' > "$RUNNER_TEMP/c.json"
+            npm run tauri build -- --config "$RUNNER_TEMP/c.json"
+          done
+          cp src-tauri/target/release/bundle/nsis/*.exe serve/
+          F=FormGen_0.1.901_x64-setup.exe
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD='' TAURI_SIGNING_PRIVATE_KEY="$(cat "$RUNNER_TEMP/key")" npm run tauri signer sign -- --app-version 0.1.901 "serve/$F"
+          jq -n --arg version 0.1.901 --rawfile signature "serve/$F.sig" --arg url "http://127.0.0.1:8123/$F" '{version: $version, platforms: {"windows-x86_64": {signature: $signature, url: $url}}}' > serve/latest.json
+          cat serve/latest.json
+      - name: Install the old one, click Zainstaluj, check the new one
+        shell: pwsh
+        run: |
+          Start-Process python -ArgumentList '-m','http.server','8123','--bind','127.0.0.1','--directory','serve' -NoNewWindow
+          Start-Process serve/FormGen_0.1.900_x64-setup.exe -ArgumentList '/S' -Wait
+          $exe = "$env:LOCALAPPDATA\FormGen\formgen.exe"
+          "Installed: $((Get-Item $exe).VersionInfo.ProductVersion)"
+          $data = "$env:APPDATA\pl.formgen.app\forms\test"
+          New-Item -ItemType Directory -Force $data | Out-Null
+          '{"id":"test","name":"Formularz testowy","pages":[{"w":595,"h":842}],"fields":[],"values":{"a":"zażółć"}}' | Set-Content -NoNewline -Encoding utf8NoBOM "$data\form.json"
+          $before = (Get-FileHash "$data\form.json").Hash
+          $old = Start-Process $exe -PassThru
+          Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+          $A = [System.Windows.Automation.AutomationElement]
+          function Find($name) {
+            $c = New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, $name)
+            $w = $A::RootElement.FindFirst('Children', (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'FormGen')))
+            if ($w) { $w.FindFirst('Descendants', $c) }
+          }
+          $button = $null
+          foreach ($i in 1..45) { Start-Sleep 2; $button = Find 'Zainstaluj'; if ($button) { break } }
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          function Shot($n) { $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object System.Drawing.Bitmap $b.Width, $b.Height; [System.Drawing.Graphics]::FromImage($m).CopyFromScreen(0,0,0,0,$m.Size); $m.Save("$pwd\serve\$n.png") }
+          Shot 'before'
+          if (-not $button) { 'No Zainstaluj button'; exit 1 }
+          "Form listed before: $([bool](Find 'Formularz testowy'))"
+          $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
+          foreach ($i in 1..45) {
+            Start-Sleep 2
+            $new = Get-Process formgen -ErrorAction SilentlyContinue | Where-Object Id -ne $old.Id
+            if ($new -and (Find 'Formularz testowy')) { break }
+          }
+          Start-Sleep 5
+          Shot 'after'
+          $version = (Get-Item $exe).VersionInfo.ProductVersion
+          "Version after: $version; old process ended: $($old.HasExited); reopened: $([bool]$new)"
+          "Form still listed: $([bool](Find 'Formularz testowy')); unchanged: $($before -eq (Get-FileHash "$data\form.json").Hash); offered again: $([bool](Find 'Zainstaluj'))"
+          if ($version -notlike '0.1.901*' -or -not $new -or -not (Find 'Formularz testowy') -or (Find 'Zainstaluj')) { exit 1 }
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: shots
+          path: serve/*.png
