@@ -23,3 +23,14 @@ jobs:
           path: |
             src-tauri/target/release/formgen.exe
             src-tauri/target/release/bundle/nsis/*.exe
+      - name: Check that the window opens
+        shell: pwsh
+        run: |
+          $app = Start-Process src-tauri/target/release/formgen.exe -PassThru
+          foreach ($i in 1..30) {
+            Start-Sleep 2
+            $app.Refresh()
+            if ($app.MainWindowTitle -eq 'FormGen') { 'The window is open'; Stop-Process $app; exit 0 }
+          }
+          "No window. Program ended: $($app.HasExited)"
+          exit 1

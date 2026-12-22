@@ -106,7 +106,7 @@
 
 <div class="work">
   <main class="panel" bind:this={panel}>
-    {#if missing.length}<div class="banner bad" role="alert">Uzupełnij przed zapisem: {missing.map((f) => f.name).join(', ')}.</div>{/if}
+    {#if missing.length}<div class="banner bad" role="alert">Uzupełnij przed zapisem: {missing.map((f) => f.name || 'Pole bez nazwy').join(', ')}.</div>{/if}
     {#if saved}
       <div class="banner" role="status">
         <strong>Zapisano PDF</strong>
@@ -165,12 +165,12 @@
     gap: 6px;
     padding: 14px 16px;
     border-radius: 6px;
-    background: #dcefe9;
+    background: var(--good);
     overflow-wrap: anywhere;
   }
   .banner.bad {
-    background: #fde8e4;
-    color: #7a1c0c;
+    background: var(--alarm);
+    color: var(--error);
     font-weight: 600;
   }
   .signature {

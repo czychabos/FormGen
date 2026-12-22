@@ -90,11 +90,12 @@
     width: 11px;
     height: 11px;
     margin-left: 8px;
-    border: 1px solid var(--ink);
+    border: 1px solid #14201f;
     border-radius: 2px;
     background: var(--mark);
   }
   .paper {
+    color-scheme: light;
     position: relative;
     flex: none;
     width: 100%;

@@ -53,7 +53,7 @@
     gap: 16px;
     padding: 18px 28px;
     border-radius: 8px;
-    background: #fff;
+    background: var(--panel);
   }
   .card div {
     flex: 1;

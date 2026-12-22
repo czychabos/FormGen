@@ -3,17 +3,24 @@
   src: url('./assets/LiberationSans-Regular.ttf');
 }
 :root {
-  --ink: #14201f;
-  --soft: #3d504e;
-  --teal: #0f4c4f;
-  --deep: #0a3436;
-  --desk: #dbe5e3;
-  --pale: #eaf1f0;
-  --rule: #c5d3d1;
-  --edge: #7d9391;
+  --ink: light-dark(#14201f, #e4edeb);
+  --soft: light-dark(#3d504e, #a8bbb8);
+  --bar: light-dark(#0f4c4f, #0c3537);
+  --teal: light-dark(#0f4c4f, #1f777b);
+  --deep: light-dark(#0a3436, #17656a);
+  --line: light-dark(#0f4c4f, #5cb9bb);
+  --desk: light-dark(#dbe5e3, #0f1818);
+  --panel: light-dark(#fff, #182423);
+  --input: light-dark(#fff, #0f1818);
+  --pale: light-dark(#eaf1f0, #22312f);
+  --rule: light-dark(#c5d3d1, #30403e);
+  --edge: light-dark(#7d9391, #657c79);
   --mark: #ffe14d;
-  --error: #8a2412;
-  color-scheme: light;
+  --error: light-dark(#8a2412, #ffab9a);
+  --alarm: light-dark(#fde8e4, #4a211a);
+  --good: light-dark(#dcefe9, #17403a);
+  --warn: light-dark(#fff4bf, #453b12);
+  color-scheme: light dark;
 }
 * {
   box-sizing: border-box;
@@ -33,7 +40,7 @@ body {
 }
 ::selection {
   background: var(--mark);
-  color: var(--ink);
+  color: #14201f;
 }
 h1,
 h2,
@@ -61,9 +68,9 @@ textarea {
 .btn {
   min-height: 42px;
   padding: 0 18px;
-  border: 1px solid #8aa19f;
+  border: 1px solid var(--edge);
   border-radius: 6px;
-  background: #fff;
+  background: var(--panel);
   font-weight: 600;
   transition: background 120ms;
 }
@@ -81,13 +88,14 @@ textarea {
 .btn.go {
   background: var(--mark);
   border-color: var(--mark);
+  color: #14201f;
 }
 .btn.go:hover {
   background: #ffd81f;
 }
 .btn.danger {
   color: var(--error);
-  border-color: #c98f84;
+  border-color: color-mix(in srgb, var(--error) 50%, transparent);
 }
 .btn:disabled {
   opacity: 0.55;
@@ -100,7 +108,7 @@ textarea {
   padding: 8px 12px;
   border: 1px solid var(--edge);
   border-radius: 6px;
-  background: #fff;
+  background: var(--input);
 }
 textarea {
   resize: vertical;
@@ -111,17 +119,17 @@ input[type='checkbox'] {
   height: 20px;
   margin: 0;
   flex: none;
-  accent-color: var(--teal);
+  accent-color: var(--line);
 }
 input:not([type='checkbox']):hover,
 select:hover,
 textarea:hover {
-  border-color: var(--teal);
+  border-color: var(--line);
 }
 :is(button, input, select, textarea):focus-visible {
   outline: 3px solid var(--mark);
   outline-offset: 0;
-  box-shadow: 0 0 0 1px var(--teal);
+  box-shadow: 0 0 0 1px var(--line);
 }
 .field {
   display: flex;
@@ -152,7 +160,7 @@ textarea:hover {
   gap: 12px;
   min-height: 64px;
   padding: 10px 24px;
-  background: var(--teal);
+  background: var(--bar);
   color: #fff;
 }
 .bar h1 {
@@ -160,9 +168,6 @@ textarea:hover {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.bar .btn {
-  color: var(--ink);
 }
 .bar .btn.quiet {
   background: transparent;
@@ -172,7 +177,7 @@ textarea:hover {
 .bar .btn.quiet:hover {
   background: #1d6063;
 }
-.bar .back {
+.bar .icon {
   width: 42px;
   padding: 0;
   display: grid;
@@ -186,7 +191,7 @@ textarea:hover {
 }
 .panel {
   overflow: auto;
-  background: #fff;
+  background: var(--panel);
   padding: 24px 28px 40px;
   display: flex;
   flex-direction: column;

@@ -209,7 +209,7 @@
     justify-content: space-between;
     padding: 12px 16px;
     border-radius: 8px;
-    background: #fff4bf;
+    background: var(--warn);
     font-weight: 600;
   }
   .edit {

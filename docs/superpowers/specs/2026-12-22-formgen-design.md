@@ -11,6 +11,7 @@ The same official PDF forms are filled in again and again. Reworking an old PDF 
 - One value can fill several places, such as the date.
 - Any field can be remembered for the next order. Company details are remembered by default. The signature image is optional per order.
 - Every saved PDF starts from the untouched empty form, so nothing from earlier orders can leak.
+- Light and dark look. It follows Windows until the user switches it in the program.
 - Offline, one person, one Windows computer, Polish interface, one small executable that also runs without installing.
 
 ## Not included

@@ -8,5 +8,5 @@ export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
   server: { port: 1420, strictPort: true },
-  build: { target: 'es2024', chunkSizeWarningLimit: 3000 },
+  build: { target: 'chrome130', chunkSizeWarningLimit: 3000 },
 });

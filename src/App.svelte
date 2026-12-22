@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { getCurrentWindow, type Theme } from '@tauri-apps/api/window';
   import { ask, open, save } from '@tauri-apps/plugin-dialog';
   import { readFile, writeFile } from '@tauri-apps/plugin-fs';
   import { onMount, tick } from 'svelte';
@@ -12,6 +12,18 @@
   import * as store from './lib/store';
   import { remembered, type Field, type Form } from './lib/types';
   import { writePdf } from './lib/write';
+
+  const setLook = (look: string) => {
+    document.documentElement.style.colorScheme = look;
+    getCurrentWindow().setTheme(look as Theme);
+  };
+  const chosen = localStorage.getItem('look');
+  if (chosen) setLook(chosen);
+  const switchLook = () => {
+    const look = localStorage.getItem('look') ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    localStorage.setItem('look', look === 'dark' ? 'light' : 'dark');
+    setLook(localStorage.getItem('look')!);
+  };
 
   let view = $state<'home' | 'setup' | 'fill'>('home');
   let forms = $state<Form[]>([]);
@@ -154,11 +166,14 @@
 
 <header class="bar">
   {#if view !== 'home'}
-    <button class="btn quiet back" aria-label="Wróć do listy formularzy" onclick={goHome}>
+    <button class="btn quiet icon" aria-label="Wróć do listy formularzy" onclick={goHome}>
       <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 6 10l6 6" /></svg>
     </button>
   {/if}
   <h1>{form?.name ?? 'FormGen'}</h1>
+  <button class="btn quiet icon" aria-label="Zmień wygląd: jasny lub ciemny" title="Zmień wygląd: jasny lub ciemny" onclick={switchLook}>
+    <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor" /></svg>
+  </button>
   {#if view === 'setup'}
     <button class="btn go" onclick={() => (view = 'fill')}>Gotowe, przejdź do wypełniania</button>
   {:else if view === 'fill'}
@@ -187,8 +202,8 @@
     justify-content: space-between;
     gap: 16px;
     padding: 10px 24px;
-    background: #fde8e4;
-    color: #7a1c0c;
+    background: var(--alarm);
+    color: var(--error);
     font-weight: 600;
   }
 </style>

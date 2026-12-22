@@ -9,7 +9,7 @@
     "frontendDist": "../dist"
   },
   "app": {
-    "windows": [{ "title": "FormGen", "width": 1280, "height": 820, "minWidth": 900, "minHeight": 600, "center": true, "backgroundColor": "#dbe5e3" }],
+    "windows": [{ "title": "FormGen", "width": 1280, "height": 820, "minWidth": 900, "minHeight": 600, "center": true, "visible": false }],
     "security": {
       "csp": "default-src 'self'; img-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; font-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' ipc: http://ipc.localhost"
     }

@@ -4,6 +4,7 @@
   "permissions": [
     "core:default",
     "core:window:allow-destroy",
+    "core:window:allow-set-theme",
     "dialog:default",
     { "identifier": "fs:scope", "allow": ["$APPDATA", "$APPDATA/**"] },
     "fs:allow-exists",
