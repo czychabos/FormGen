@@ -6,7 +6,7 @@
       title: 'Niedokończone zlecenia',
       date: '27 grudnia 2026',
       items: [
-        'Zlecenie bez zapisanego pliku PDF czeka na ekranie startowym pod swoim formularzem. „Dokończ” otwiera je tam, gdzie skończyłeś. Może ich być kilka naraz, a listę można zwinąć.',
+        'Zlecenie bez zapisanego pliku PDF czeka na ekranie startowym pod swoim formularzem. „Dokończ” otwiera je z danymi, które są już wpisane. Może ich być kilka naraz, a listę można zwinąć.',
         '„Nowe zlecenie” zastępuje „Wypełnij” i otwiera czyste zlecenie z zapamiętanymi polami.',
         'Po aktualizacji ostatnio wpisane dane pojawią się jako niedokończone zlecenie, nawet jeśli plik PDF był już zapisany. Możesz je usunąć.',
         'Program pyta przed usunięciem pola, które jest wypełnione w niedokończonych zleceniach.',
