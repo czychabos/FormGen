@@ -17,7 +17,7 @@
   "bundle": { "active": true, "targets": ["nsis"], "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.ico"], "windows": { "nsis": { "languages": ["Polish"] } } },
   "plugins": {
     "updater": {
-      "pubkey": "",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhFREQ5Mzk5MzdBNkUzMDAKUldRQTQ2WTNtWlBkam9IRlUwMHd5dTRNZUpRZTQ2OTNhR2JPdVc0RDJaTWNTZTd1UGFqNEhGNlIK",
       "requireSignedVersion": true,
       "endpoints": ["https://panel.lolada.tech/aktualizacje/formgen/latest.json"]
     }

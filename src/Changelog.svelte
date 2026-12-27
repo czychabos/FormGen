@@ -4,7 +4,7 @@
   const changes = [
     {
       title: 'Automatyczne aktualizacje',
-      date: '22 grudnia 2026',
+      date: '27 grudnia 2026',
       items: [
         'Program sam sprawdza przy starcie, czy jest nowa wersja, i pobiera ją w tle. Instalujesz ją jednym kliknięciem.',
         'Numer wersji jest na górnym pasku. Po kliknięciu pokazuje tę listę zmian.',
