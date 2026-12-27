@@ -6,6 +6,7 @@
     "core:window:allow-destroy",
     "core:window:allow-set-theme",
     "dialog:default",
+    "updater:default",
     { "identifier": "fs:scope", "allow": ["$APPDATA", "$APPDATA/**"] },
     "fs:allow-exists",
     "fs:allow-mkdir",
