@@ -14,6 +14,7 @@ export type Field = Box & {
   keep?: boolean;
   choices?: [Choice, Choice];
   comb?: number;
+  unsure?: 'new' | 'check';
 };
 export type Values = Record<string, string | boolean>;
 export type Order = { id: string; values: Values; changed?: number };
@@ -26,6 +27,7 @@ export type PageContent = {
   h: number;
   scan: boolean;
   glyphs: Glyph[];
+  typed: Glyph[];
   segs: Seg[];
   squares: Box[];
   dots: Seg[];

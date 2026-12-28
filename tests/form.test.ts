@@ -4,13 +4,14 @@ import fontkit from '@pdf-lib/fontkit';
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { expect, test } from 'vitest';
 import { detect } from '../src/lib/detect';
+import { carry } from '../src/lib/match';
 import { readPage } from '../src/lib/read';
 import { freshValues, keepOrder, orderName, withOrders, type Form } from '../src/lib/types';
 import { writePdf } from '../src/lib/write';
 
 const font = new Uint8Array(readFileSync('src/assets/LiberationSans-Regular.ttf'));
 
-async function blankForm(angle = 0): Promise<Uint8Array> {
+async function blankForm(angle = 0, added = false): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const sans = await pdf.embedFont(font);
@@ -18,6 +19,7 @@ async function blankForm(angle = 0): Promise<Uint8Array> {
   const write = (text: string, y: number, size = 10) => page.drawText(text, { x: 60, y, size, font: sans });
   write(`Adres obiektu: ${'.'.repeat(90)}`, 700);
   write(`NIP ${'.'.repeat(60)}`, 670);
+  if (added) write(`Numer zamówienia: ${'.'.repeat(60)}`, 655);
   write('Usługa bezpłatna: tak / nie', 640);
   page.drawRectangle({ x: 60, y: 608, width: 10, height: 10, borderWidth: 1, borderColor: rgb(0, 0, 0) });
   page.drawText('Pełnomocnictwo', { x: 76, y: 609, size: 10, font: sans });
@@ -46,6 +48,28 @@ test('finds the fields and leaves the other party signature alone', async () => 
     ['Data, podpis Zleceniodawcy', 'dateSign', 'order'],
     ['Data, podpis Zleceniobiorcy', 'dateSign', 'hidden'],
   ]);
+});
+
+test('still finds the fields when values are written over them and one fillable field is added', async () => {
+  const blank = await blankForm();
+  const fields = detect([await read(blank)]);
+  const values = Object.fromEntries(fields.map((f) => [f.key, f.kind === 'strike' ? 'a' : f.kind === 'check' ? true : '28.12.2026']));
+  const pdf = await PDFDocument.load(await writePdf(form(fields, values), blank, font, null));
+  pdf.getForm().createTextField('Text1').addToPage(pdf.getPage(0), { x: 300, y: 740, width: 120, height: 14 });
+  const again = detect([await read(await pdf.save())]);
+  expect(again.map((f) => f.name)).toEqual(['Text1', ...fields.map((f) => f.name)]);
+});
+
+test('carries corrected fields over to a changed version and shows what is new and gone', async () => {
+  const known = await read(await blankForm());
+  const fields = detect([known]).map((f) => ({ ...f, name: `Mój ${f.name}` }));
+  const extra = { ...fields[0], id: 'gone', name: 'Usunięte', y: 300 };
+  const changed = await read(await blankForm(0, true));
+  const { fields: next, lost, share } = carry([known], [...fields, extra], [changed], detect([changed]));
+  expect(share).toBeGreaterThan(0.5);
+  expect(next.filter((f) => !f.unsure).map((f) => f.name)).toEqual(fields.map((f) => f.name));
+  expect(next.filter((f) => f.unsure).map((f) => [f.name, f.unsure])).toEqual([['Numer zamówienia', 'new']]);
+  expect(lost.map((f) => f.name)).toEqual(['Usunięte']);
 });
 
 test.each([0, 90, 180, 270])('writes values inside their fields on a page rotated by %i degrees', async (angle) => {

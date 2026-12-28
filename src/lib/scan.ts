@@ -320,7 +320,7 @@ export function readScan(image: { data: Uint8ClampedArray; width: number; height
 
   const glyphs = letters
     .filter((b) => b.y2 - b.y1 < 60 * scale)
-    .map((b) => ({ ch: '?', x: b.x1 / scale, y: (b.y2 + 1) / scale, w: (b.x2 - b.x1 + 1) / scale, size: (b.y2 - b.y1 + 1) / scale }));
+    .map((b) => ({ ch: '\ufffd', x: b.x1 / scale, y: (b.y2 + 1) / scale, w: (b.x2 - b.x1 + 1) / scale, size: (b.y2 - b.y1 + 1) / scale }));
   const segs = [...hs, ...vs].map((l) => ({ x1: (l.x1 + 0.5) / scale, y1: (l.y1 + 0.5) / scale, x2: (l.x2 + 0.5) / scale, y2: (l.y2 + 0.5) / scale }));
   return { dots, segs, squares, glyphs };
 }

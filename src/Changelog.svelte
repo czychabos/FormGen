@@ -3,6 +3,17 @@
 
   const changes = [
     {
+      title: 'Lepsze rozpoznawanie pól',
+      date: '28 grudnia 2026',
+      items: [
+        'Gdy dodasz zmienioną wersję znanego formularza, program zaproponuje przeniesienie pól, nazw i ustawień. Pokaże też, co jest nowe, a czego już nie ma.',
+        'Gdy dodasz wypełnioną kopię, program zaproponuje otwarcie pustego oryginału.',
+        'Program czyta tekst na skanach, więc pola na nich też dostają nazwy. Działa to bez internetu.',
+        'Rozpoznaje więcej rodzajów pól: ramki z nazwą w środku, tabele, [ ], „tak | nie” i „podkreślić właściwe”.',
+        'Pola, których program nie jest pewny, są na liście „Pola do sprawdzenia”.',
+      ],
+    },
+    {
       title: 'Zapamiętywanie okna',
       date: '28 grudnia 2026',
       items: [

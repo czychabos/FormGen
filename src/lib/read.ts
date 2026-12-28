@@ -53,7 +53,7 @@ function subpaths(data: ArrayLike<number>) {
 
 export async function readPage(page: PDFPageProxy, OPS: Ops): Promise<PageContent> {
   const view = page.getViewport({ scale: 1 });
-  const { fnArray, argsArray } = await page.getOperatorList();
+  const { fnArray, argsArray } = await page.getOperatorList({ annotationMode: 0 });
   const glyphs: Glyph[] = [];
   const segs: Seg[] = [];
   const squares: Box[] = [];
@@ -67,7 +67,7 @@ export async function readPage(page: PDFPageProxy, OPS: Ops): Promise<PageConten
     return tone > 190 && Math.abs(tone - (under?.tone ?? 255)) > 4;
   };
 
-  let state = { ctm: view.transform as M, size: 0, char: 0, word: 0, scale: 1, rise: 0, leading: 0, fill: '#000000' };
+  let state = { ctm: view.transform as M, size: 0, unit: 0.001, char: 0, word: 0, scale: 1, rise: 0, leading: 0, fill: '#000000' };
   const stack: (typeof state)[] = [];
   let tm: M = [1, 0, 0, 1, 0, 0];
   let line: M = tm;
@@ -87,10 +87,10 @@ export async function readPage(page: PDFPageProxy, OPS: Ops): Promise<PageConten
         continue;
       }
       if (!item) continue;
-      const advance = ((item.width / 1000) * state.size + state.char + (item.isSpace ? state.word : 0)) * state.scale;
+      const advance = (item.width * state.unit * state.size + state.char + (item.isSpace ? state.word : 0)) * state.scale;
       const m = mul(state.ctm, tm);
       const [x, y] = at(m, 0, state.rise);
-      const [x2] = at(m, (item.width / 1000) * state.size * state.scale, state.rise);
+      const [x2] = at(m, item.width * state.unit * state.size * state.scale, state.rise);
       const upright = Math.abs(m[1]) < 0.05 * Math.abs(m[0]) && m[0] > 0;
       const chars = [...(item.unicode || '')];
       if (upright) {
@@ -110,7 +110,11 @@ export async function readPage(page: PDFPageProxy, OPS: Ops): Promise<PageConten
       stack.push({ ...state });
       if (args[0]) state.ctm = mul(state.ctm, args[0]);
     } else if (fn === OPS.paintFormXObjectEnd) state = stack.pop() ?? state;
-    else if (fn === OPS.setFont) state.size = args[1];
+    else if (fn === OPS.setFont) {
+      const font = page.commonObjs.has(args[0]) && page.commonObjs.get(args[0]);
+      state.unit = font?.isType3Font ? font.fontMatrix[0] : 0.001;
+      state.size = args[1];
+    }
     else if (fn === OPS.setCharSpacing) state.char = args[0];
     else if (fn === OPS.setWordSpacing) state.word = args[0];
     else if (fn === OPS.setHScale) state.scale = args[0] / 100;
@@ -170,5 +174,5 @@ export async function readPage(page: PDFPageProxy, OPS: Ops): Promise<PageConten
     });
 
   const scan = images.some((b) => b.w * b.h > 0.5 * view.width * view.height);
-  return { w: view.width, h: view.height, scan, glyphs, segs, squares, dots: [], images, widgets };
+  return { w: view.width, h: view.height, scan, glyphs, typed: [], segs, squares, dots: [], images, widgets };
 }
