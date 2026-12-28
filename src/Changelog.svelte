@@ -3,6 +3,14 @@
 
   const changes = [
     {
+      title: 'Zapamiętywanie okna',
+      date: '28 grudnia 2026',
+      items: [
+        'Program otwiera się w tym samym miejscu i rozmiarze, w jakim był zamknięty.',
+        'Na mniejszych ekranach górny pasek okna nie chowa się już poza ekranem.',
+      ],
+    },
+    {
       title: 'Niedokończone zlecenia',
       date: '27 grudnia 2026',
       items: [
