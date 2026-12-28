@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWindow, type Theme } from '@tauri-apps/api/window';
   import { ask, open, save } from '@tauri-apps/plugin-dialog';
   import { readFile, writeFile } from '@tauri-apps/plugin-fs';
@@ -84,6 +85,7 @@
   const installUpdate = () =>
     attempt('Nie udało się zainstalować aktualizacji.', async () => {
       await flush();
+      await invoke('plugin:window-state|save_window_state');
       await update!.install();
     });
 
