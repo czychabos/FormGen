@@ -29,6 +29,7 @@ jobs:
       - name: Check that the window opens on screen and remembers its place
         shell: pwsh
         run: |
+          Add-Type -AssemblyName System.Windows.Forms
           Add-Type -Namespace Win -Name Api -MemberDefinition @'
           [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, int[] rect);
           [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool repaint);
@@ -50,17 +51,20 @@ jobs:
           $app = Open-App
           $first = Get-Place $app
           "First start: $first"
-          if ([int]$first.Split(' ')[1] -lt 0) { throw 'The title bar is above the screen' }
+          $left, $top, $right, $bottom = [int[]]$first.Split(' ')
+          $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+          "Free screen area: $area"
+          if ($left -lt $area.Left - 8 -or $top -lt $area.Top -or $right -gt $area.Right + 8 -or $bottom -gt $area.Bottom + 8) { throw 'The window does not fit on the screen' }
           [void][Win.Api]::MoveWindow($app.MainWindowHandle, 40, 30, 950, 650, $true)
           Start-Sleep 1
-          $left = Get-Place $app
+          $closed = Get-Place $app
           [void]$app.CloseMainWindow()
           if (-not $app.WaitForExit(10000)) { throw 'The program did not close' }
           $app = Open-App
           $back = Get-Place $app
           Stop-Process $app
-          "Closed at: $left, opened at: $back"
-          if ($back -ne $left) { throw 'The window did not come back where it was' }
+          "Closed at: $closed, opened at: $back"
+          if ($back -ne $closed) { throw 'The window did not come back where it was' }
   publish:
     needs: windows
     if: github.event_name == 'push'
