@@ -26,17 +26,41 @@ jobs:
         with:
           name: FormGen-windows
           path: src-tauri/target/release/bundle/nsis/*.exe
-      - name: Check that the window opens
+      - name: Check that the window opens on screen and remembers its place
         shell: pwsh
         run: |
-          $app = Start-Process src-tauri/target/release/formgen.exe -PassThru
-          foreach ($i in 1..30) {
-            Start-Sleep 2
-            $app.Refresh()
-            if ($app.MainWindowTitle -eq 'FormGen') { 'The window is open'; Stop-Process $app; exit 0 }
+          Add-Type -Namespace Win -Name Api -MemberDefinition @'
+          [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, int[] rect);
+          [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr window, int x, int y, int width, int height, bool repaint);
+          '@
+          function Open-App {
+            $app = Start-Process src-tauri/target/release/formgen.exe -PassThru
+            foreach ($i in 1..30) {
+              Start-Sleep 2
+              $app.Refresh()
+              if ($app.MainWindowTitle -eq 'FormGen') { return $app }
+            }
+            throw "No window. Program ended: $($app.HasExited)"
           }
-          "No window. Program ended: $($app.HasExited)"
-          exit 1
+          function Get-Place($app) {
+            $rect = [int[]]::new(4)
+            [void][Win.Api]::GetWindowRect($app.MainWindowHandle, $rect)
+            "$rect"
+          }
+          $app = Open-App
+          $first = Get-Place $app
+          "First start: $first"
+          if ([int]$first.Split(' ')[1] -lt 0) { throw 'The title bar is above the screen' }
+          [void][Win.Api]::MoveWindow($app.MainWindowHandle, 40, 30, 950, 650, $true)
+          Start-Sleep 1
+          $left = Get-Place $app
+          [void]$app.CloseMainWindow()
+          if (-not $app.WaitForExit(10000)) { throw 'The program did not close' }
+          $app = Open-App
+          $back = Get-Place $app
+          Stop-Process $app
+          "Closed at: $left, opened at: $back"
+          if ($back -ne $left) { throw 'The window did not come back where it was' }
   publish:
     needs: windows
     if: github.event_name == 'push'
