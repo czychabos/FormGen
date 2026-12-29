@@ -17,7 +17,6 @@ The same official PDF forms are filled in again and again. Reworking an old PDF 
 
 ## Not included
 
-- Text recognition on scans. Fields on scans are detected from their lines and boxes, but the user types the names.
 - History of finished orders, cloud sync, several users, qualified electronic signatures.
 
 ## Approaches
@@ -40,6 +39,8 @@ Building the program:
 |---|---|
 | `pdf.ts`, `read.ts` | Open and draw pages with PDF.js, read glyph and line positions |
 | `scan.ts` | Find lines, dotted runs and boxes in the image of a scanned page |
+| `ocr.ts` | Read the text of a scanned page with Tesseract, offline |
+| `match.ts` | Recognize a known form in a new PDF and carry its fields over |
 | `detect.ts` | Turn positions into fields with a name, kind and group |
 | `layout.ts` | Decide where each value goes. Preview and saved PDF both use it, so they match |
 | `write.ts` | Write the finished PDF with pdf-lib |
@@ -49,12 +50,20 @@ Building the program:
 
 ## Detection
 
-- Existing fillable PDF fields are used as they are.
-- Otherwise: dotted or underscored runs, drawn lines with a label, empty table cells and frames, checkbox symbols and squares, and "tak / nie" choices.
+- Existing fillable PDF fields are used as they are. Everything else on the page is still detected.
+- Dotted or underscored runs, drawn lines with a label, empty table cells and frames, frames with their label inside, checkbox symbols, brackets and squares, "tak / nie" choices, and "podkreślić właściwe" lists.
+- Text written over a dotted line counts as a value, not as a label.
+- A scanned page, or one whose letters are drawn as shapes, is read with Tesseract.
 - The name comes from the text to the left, then the caption below, then the previous line as a continuation.
 - A caption that mentions a signature makes a signature field, with a date if the caption says so.
 - Signatures of the other party, and fields a footnote reserves for someone else ("* wypełnia …"), are hidden and stay empty.
-- Fields without a name are listed for checking.
+- Fields without a name, and fields the program is not sure about, are listed for checking.
+
+## Known forms
+
+- A new PDF is compared with every added form by the position of its words and lines. Above half in common, the program offers to carry over the fields, names, settings and remembered values.
+- Words that moved together move their fields with them. A field with no line, box or text left in its place is reported as gone, and a field that was not in the known form is marked as new.
+- If the new PDF is a filled-in copy, the program offers the empty original instead.
 
 ## Filling in
 

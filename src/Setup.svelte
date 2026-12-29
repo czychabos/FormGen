@@ -4,7 +4,7 @@
   import type { Doc } from './lib/pdf';
   import { remembered, type Box, type Field, type Form, type Kind, type Section } from './lib/types';
 
-  let { form, doc, ondelete }: { form: Form; doc: Doc; ondelete: () => void } = $props();
+  let { form, doc, lost, ondelete }: { form: Form; doc: Doc; lost: string[]; ondelete: () => void } = $props();
 
   let page = $state(1);
   let selectedId = $state('');
@@ -13,7 +13,7 @@
   let grab: { x: number; y: number; box: Box; resize: boolean } | null = null;
 
   const selected = $derived(form.fields.find((f) => f.id === selectedId));
-  const unnamed = $derived(form.fields.filter((f) => !f.name && f.section !== 'hidden'));
+  const doubtful = $derived(form.fields.filter((f) => (!f.name || f.unsure) && f.section !== 'hidden'));
   const dated = (kind: Kind) => kind === 'date' || kind === 'dateSign';
   const linkable = $derived(
     form.fields.filter((f) => f.id !== selectedId && f.key === f.id && f.name && f.kind === selected?.kind && ['text', 'multi'].includes(f.kind)),
@@ -134,12 +134,13 @@
     <div class="field"><label for="form-name">Nazwa formularza</label><input id="form-name" autocomplete="off" bind:value={form.name} /></div>
     {#if !form.fields.length}
       <p class="warn">Nie znaleziono pól. Dodaj je, zaznaczając miejsca na stronie.</p>
-    {:else if unnamed.length}
+    {:else if doubtful.length}
       <div class="warn">
-        <span>Pola bez nazwy: {unnamed.length}</span>
-        <button class="btn" onclick={() => select(unnamed.find((f) => f.id !== selectedId) ?? unnamed[0])}>Pokaż następne</button>
+        <span>Pola do sprawdzenia: {doubtful.length}</span>
+        <button class="btn" onclick={() => select(doubtful.find((f) => f.id !== selectedId) ?? doubtful[0])}>Pokaż następne</button>
       </div>
     {/if}
+    {#if lost.length}<p class="warn">Tych pól nie ma w nowym pliku: {lost.join(', ')}.</p>{/if}
     <div class="row">
       <button class={["btn", drawing && "go"]} aria-pressed={drawing} onclick={() => (drawing = !drawing)}>{drawing ? 'Anuluj zaznaczanie' : 'Dodaj pole'}</button>
       {#if drawing}<p class="soft">Przeciągnij myszą po stronie.</p>{/if}
@@ -148,6 +149,12 @@
       {const f = $derived(selected)}
       <section class="edit">
         <h3>Wybrane pole</h3>
+        {#if f.unsure}
+          <div class="warn">
+            <span>{f.unsure === 'new' ? 'Tego pola nie było w poprzednim formularzu.' : 'Sprawdź nazwę i miejsce tego pola.'}</span>
+            <button class="btn" onclick={() => delete f.unsure}>Jest dobrze</button>
+          </div>
+        {/if}
         <div class="field"><label for="f-name">Nazwa</label><input id="f-name" autocomplete="off" bind:value={f.name} /></div>
         {#if f.kind !== 'strike'}
           <div class="field">
@@ -184,7 +191,7 @@
   <Page {doc} {form} marked={new Set(selected ? [selected.page] : [])} focus={selected ? selected.y + selected.h / 2 : null} bind:page>
     {#each form.fields.filter((f) => f.page === page) as f (f.id)}
       <rect
-        class={["box", f.id === selectedId && "on", f.section === "hidden" && "off", !f.name && "empty"]}
+        class={["box", f.id === selectedId && "on", f.section === "hidden" && "off", (!f.name || f.unsure) && "empty"]}
         x={f.x} y={f.y} width={f.w} height={f.h} rx="1.5" role="button" tabindex="0" aria-label={f.name || 'Pole bez nazwy'}
         onpointerdown={(e) => startMove(e, f, false)} onpointermove={(e) => move(e, f)} onpointerup={endMove} onkeydown={(e) => key(e, f)}
       ><title>{f.name || 'Pole bez nazwy'}</title></rect>

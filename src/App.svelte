@@ -10,7 +10,8 @@
   import Home from './Home.svelte';
   import Setup from './Setup.svelte';
   import fontUrl from './assets/LiberationSans-Regular.ttf?url';
-  import { createForm, openPdf, today, type Doc } from './lib/pdf';
+  import { carry, inherit, type Carried } from './lib/match';
+  import { createForm, openPdf, readPages, today, type Doc } from './lib/pdf';
   import { cleanSignature, loadSignature, type Signature } from './lib/signature';
   import * as store from './lib/store';
   import { freshValues, keepOrder, orderName, type Field, type Form, type Order, type Values } from './lib/types';
@@ -39,6 +40,8 @@
   let saved = $state('');
   let update = $state.raw<Update | null>(null);
   let missing = $state.raw<Field[]>([]);
+  let lost = $state.raw<string[]>([]);
+  let offer = $state.raw<{ from: Form; match: Carried; created: Form; bytes: Uint8Array; opened: Doc } | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
   let written = '';
   let orderId = '';
@@ -110,6 +113,7 @@
     form = next;
     saved = '';
     missing = [];
+    lost = [];
     view = to;
   };
 
@@ -132,16 +136,40 @@
       doc = null;
     });
 
+  const keepForm = async (created: Form, bytes: Uint8Array, opened: Doc) => {
+    await store.addForm(created, bytes);
+    await show(created, bytes, opened, 'setup');
+  };
+
   const add = async () => {
+    offer = null;
     const path = await open({ filters: [{ name: 'PDF', extensions: ['pdf'] }] });
     if (!path) return;
     await attempt('Nie udało się dodać pliku.', async () => {
       const bytes = await readFile(path);
       const opened = await openPdf(bytes);
       const name = path.split(/[\\/]/).pop()!.replace(/\.pdf$/i, '');
-      const created = await createForm(opened, name);
-      await store.addForm(created, bytes);
-      await show(created, bytes, opened, 'setup');
+      const pages = await readPages(opened, true);
+      const created = createForm(pages, name);
+      const matches = [];
+      for (const from of forms) {
+        const known = await openPdf(await store.readTemplate(from.id));
+        matches.push({ from, match: carry(await readPages(known, false), from.fields, pages, created.fields) });
+        known.loadingTask.destroy();
+      }
+      const [best] = matches.sort((a, b) => b.match.share - a.match.share);
+      if (best?.match.share > 0.5) offer = { ...best, created, bytes, opened };
+      else await keepForm(created, bytes, opened);
+    });
+  };
+
+  const answer = (choice: 'carry' | 'new' | 'known') => {
+    const { from, match, created, bytes, opened } = offer!;
+    offer = null;
+    if (choice === 'known') return openForm(from, 'fill');
+    return attempt('Nie udało się dodać pliku.', async () => {
+      await keepForm(choice === 'carry' ? inherit(created, from, match) : created, bytes, opened);
+      if (choice === 'carry') lost = match.lost.map((f) => f.name || 'Pole bez nazwy');
     });
   };
 
@@ -233,10 +261,24 @@
 {#if update}<div class="update" role="status"><span>Nowa wersja {update.version} jest gotowa. FormGen zamknie się na chwilę i otworzy ponownie.</span><button class="btn" disabled={busy} onclick={installUpdate}>Zainstaluj</button></div>{/if}
 
 {#if view === 'home'}
+  {#if offer}
+    <div class="offer" role="status">
+      {#if offer.match.filled}
+        <span>„{offer.created.name}” to wypełniona kopia formularza „{offer.from.name}”. Lepiej użyć pustego oryginału, bo wpisane dane zostałyby w każdym nowym pliku PDF.</span>
+        <button class="btn go" onclick={() => answer('known')}>Otwórz „{offer.from.name}”</button>
+        <button class="btn" onclick={() => answer('carry')}>Dodaj mimo to</button>
+      {:else}
+        <span>„{offer.created.name}” wygląda jak formularz „{offer.from.name}”. Przenieść z niego pola, nazwy i ustawienia?</span>
+        <button class="btn go" onclick={() => answer('carry')}>Przenieś pola</button>
+        <button class="btn" onclick={() => answer('new')}>Zacznij od nowa</button>
+      {/if}
+      <button class="btn" onclick={() => (offer = null)}>Anuluj</button>
+    </div>
+  {/if}
   <Home {forms} {busy} onadd={add} onopen={(f) => openForm(f, 'fill')} onsetup={(f) => openForm(f, 'setup')} onresume={(f, order) => openForm(f, 'fill', order)} onremove={removeOrder} />
 {:else if form && doc}
   {#if view === 'setup'}
-    <Setup {form} {doc} ondelete={removeForm} />
+    <Setup {form} {doc} {lost} ondelete={removeForm} />
   {:else}
     <Fill {form} {doc} {signature} {saved} {missing} onsignature={chooseSignature} onnew={newOrder} />
   {/if}
@@ -244,6 +286,7 @@
 
 <style>
   .problem,
+  .offer,
   .update {
     flex: none;
     display: flex;
@@ -256,6 +299,13 @@
   .problem {
     background: var(--alarm);
     color: var(--error);
+  }
+  .offer {
+    justify-content: flex-start;
+    background: var(--warn);
+  }
+  .offer span {
+    flex: 1;
   }
   .update {
     background: var(--good);
